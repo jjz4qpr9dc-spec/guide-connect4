@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Гоша Галлу + Connect 4</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+    background: #0a1f44;
+    color: #f0f0f0;
+    text-align: center;
+  }
+  .container {
+    max-width: 600px;
+    margin: 20px auto;
+    padding: 0 15px;
+  }
+  .carousel {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    margin-bottom: 20px;
+  }
+  .carousel img {
+    width: 100%;
+    height: auto;
+    opacity: 0;
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 12px;
+    transition: opacity 1s ease;
+  }
+  .carousel img.active {
+    opacity: 1;
+    position: relative;
+  }
+  .btn {
+    display: block;
+    width: 90%;
+    max-width: 300px;
+    margin: 20px auto;
+    padding: 15px;
+    background: #ffb300;
+    color: #0a1f44;
+    font-size: 18px;
+    border: none;
+    border-radius: 25px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  .cloud {
+    text-align: left;
+    padding: 20px;
+    background: rgba(20, 40, 80, 0.95);
+    border-radius: 20px;
+    box-shadow: 0 4px 25px rgba(0,0,0,0.5);
+    font-size: 18px;
+    line-height: 1.6;
+    max-width: 90%;
+    margin: 20px auto;
+    opacity: 0;
+    transition: 0.5s ease;
+  }
+  .cloud.show { opacity: 1; }
+
+  /* Connect 4 */
+  #connect4 {
+    display: none;
+    margin-top: 30px;
+  }
+  #game {
+    display: grid;
+    grid-template-columns: repeat(7, 12vw);
+    grid-gap: 2vw;
+    justify-content: center;
+    margin: 5vw auto;
+    max-width: 95vw;
+  }
+  .cell {
+    width: 12vw;
+    height: 12vw;
+    max-width: 60px;
+    max-height: 60px;
+    background: #fff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  .cell.red { background: #ff4d4d; }
+  .cell.yellow { background: #ffeb3b; }
+  #status {
+    margin-top: 15px;
+    font-size: 20px;
+    line-height: 1.4;
+  }
+  #restart {
+    margin-top: 15px;
+    padding: 15px 25px;
+    font-size: 18px;
+    border: none;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #003d99;
+    cursor: pointer;
+  }
+
+  /* Адаптив для телефонов */
+  @media (max-width: 480px) {
+    .cell {
+      width: 12vw;
+      height: 12vw;
+      max-width: 40px;
+      max-height: 40px;
+    }
+    #status {
+      font-size: 18px;
+    }
+    #restart {
+      font-size: 16px;
+      padding: 12px 20px;
+    }
+    .btn {
+      font-size: 16px;
+      padding: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="container" id="mainContent">
+  <!-- Карусель -->
+  <div class="carousel">
+    <img src="https://dynamic-media-cdn.tripadvisor.com/media/photo-o/14/a4/45/50/600px-001-largejpg.jpg?w=1200&h=-1&s=1" class="active" alt="Гоша Галлу">
+    <img src="https://ourbaku.com/images/8/89/Gosha_Gala.jpg">
+    <img src="https://cdn.minval.az/2019/10/qosha_qala_291019_06.jpg">
+  </div>
+
+  <button class="btn" id="infoBtn">Узнать про Гоша Галлу</button>
+
+  <div id="infoCloud" class="cloud">
+    <strong>Гоша Галлу</strong><br>
+    Гоша Галлу — исторические ворота в Ичери‑Шехер, старой части Баку. Они соединяют город с внешней частью и служили главным входом в крепость.<br><br>
+    Ворота известны своей массивной каменной аркой. Они защищали город и контролировали вход и выход.<br><br>
+    Сейчас это популярная достопримечательность и символ старого города. В архитектуре встречаются мотивы львов, орлов и змей, символизирующие защиту.
+  </div>
+</div>
+
+<!-- Connect 4 -->
+<div id="connect4">
+  <h1>🔴🟡 Connect 4 vs Бот</h1>
+  <div id="game"></div>
+  <div id="status">Ход: 🔴 (Игрок)</div>
+  <button id="restart" onclick="restartGame()">Начать заново</button>
+</div>
+
+<script>
+  // ===== Карусель =====
+  const images = document.querySelectorAll('.carousel img');
+  let current = 0;
+  setInterval(() => {
+    images[current].classList.remove('active');
+    current = (current + 1) % images.length;
+    images[current].classList.add('active');
+  }, 5000);
+
+  // ===== Озвучка и автозапуск игры =====
+  const infoBtn = document.getElementById('infoBtn');
+  const infoCloud = document.getElementById('infoCloud');
+  const mainContent = document.getElementById('mainContent');
+
+  infoBtn.addEventListener('click', () => {
+    infoCloud.classList.add("show");
+    const text = infoCloud.innerText;
+
+    const msg = new SpeechSynthesisUtterance(text);
+    msg.lang = "ru-RU";
+    window.speechSynthesis.speak(msg);
+
+    msg.onend = () => {
+      setTimeout(() => {
+        mainContent.style.display = "none";
+        document.getElementById('connect4').style.display = "block";
+      }, 3000);
+    }
+  });
+
+  // ===== Connect 4 =====
+  const ROWS = 6, COLS = 7;
+  let board = Array.from({length: ROWS}, () => Array(COLS).fill(null));
+  let currentPlayer = 'red';
+  const gameDiv = document.getElementById('game');
+  const statusDiv = document.getElementById('status');
+
+  function createBoard() {
+    gameDiv.innerHTML = '';
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = document.createElement('div');
+        cell.classList.add('cell');
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        cell.addEventListener('click', handleClick);
+        gameDiv.appendChild(cell);
+      }
+    }
+  }
+
+  function restartGame() {
+    board = Array.from({length: ROWS}, () => Array(COLS).fill(null));
+    currentPlayer = 'red';
+    statusDiv.textContent = 'Ход: 🔴 (Игрок)';
+    createBoard();
+  }
+
+  function handleClick(e) {
+    if (currentPlayer !== 'red') return;
+    const col = parseInt(e.currentTarget.dataset.col);
+    if (makeMove(col)) {
+      if (!checkWinLastMove()) {
+        currentPlayer = 'yellow';
+        statusDiv.textContent = 'Ход: 🟡 (Бот)';
+        setTimeout(botMove, 500);
+      }
+    }
+  }
+
+  function makeMove(col) {
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (!board[r][col]) {
+        board[r][col] = currentPlayer;
+        const cell = document.querySelector(`.cell[data-row='${r}'][data-col='${col}']`);
+        cell.classList.add(currentPlayer);
+        if (checkWin(r, col)) {
+          statusDiv.textContent = `Победил: ${currentPlayer === 'red' ? '🔴 Игрок' : '🟡 Бот'}`;
+          gameDiv.querySelectorAll('.cell').forEach(c => c.removeEventListener('click', handleClick));
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function botMove() {
+    let col = findBestMove('yellow') ?? findBestMove('red');
+    if (col === null) {
+      let availableCols = [];
+      for (let c = 0; c < COLS; c++) if (board[0][c] === null) availableCols.push(c);
+      col = availableCols[Math.floor(Math.random() * availableCols.length)];
+    }
+    currentPlayer = 'yellow';
+    makeMove(col);
+    if (!checkWinLastMove()) {
+      currentPlayer = 'red';
+      statusDiv.textContent = 'Ход: 🔴 (Игрок)';
+    }
+  }
+
+  function findBestMove(player) {
+    for (let c = 0; c < COLS; c++) {
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (!board[r][c]) {
+          board[r][c] = player;
+          if (checkWin(r, c)) {
+            board[r][c] = null;
+            return c;
+          }
+          board[r][c] = null;
+          break;
+        }
+      }
+    }
+    return null;
+  }
+
+  function checkWinLastMove() {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (board[r][c] === currentPlayer && checkWin(r,c)) return true;
+      }
+    }
+    return false;
+  }
+
+  function checkWin(r, c) {
+    const directions = [
+      [[0,1],[0,-1]],
+      [[1,0],[-1,0]],
+      [[1,1],[-1,-1]],
+      [[1,-1],[-1,1]]
+    ];
+    for (let dir of directions) {
+      let count = 1;
+      for (let [dr, dc] of dir) {
+        let nr = r + dr, nc = c + dc;
+        while (nr >=0 && nr < ROWS && nc >=0 && nc < COLS && board[nr][nc] === currentPlayer) {
+          count++;
+          nr += dr;
+          nc += dc;
+        }
+      }
+      if (count >= 4) return true;
+    }
+    return false;
+  }
+
+  createBoard();
+</script>
+</body>
+</html>
